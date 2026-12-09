@@ -44,11 +44,10 @@ stt:
   enabled: false
 
 # Only the two allow-listed numbers (WHATSAPP_ALLOWED_USERS in .env) may talk to Sebas.
-# Everyone else is ignored silently: no pairing codes, no replies.
+# Everyone else is ignored silently: no pairing codes, no replies. WhatsApp inherits this global
+# value, and read receipts are off by default. Never add a top-level `whatsapp:` (or
+# `platforms.whatsapp`) block: Hermes v1.0.0 then enables WhatsApp whatever WHATSAPP_ENABLED says.
 unauthorized_dm_behavior: ignore
-whatsapp:
-  unauthorized_dm_behavior: ignore
-  send_read_receipts: false
 
 # The WhatsApp preset (hermes-whatsapp) includes terminal, file, web, browser, skills, cronjob and
 # send_message. Replace it with an explicit minimal list. Adding anything here needs an ADR.

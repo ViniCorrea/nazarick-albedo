@@ -75,6 +75,8 @@ dc exec -T sebas sh -c 'awk "\$2==\"/opt/data/memories\"" /proc/mounts | grep -q
   || fail "memories is not on its persistent volume"
 dc exec -T sebas sh -c 'ps -eo user=,args= | grep "[g]ateway run --replace" | grep -q "^hermes "' \
   || fail "the gateway does not run as the hermes user"
+dc exec -T sebas sh -c 'grep -q "\"gateway_state\":\"running\"" /opt/data/gateway_state.json && ! grep -q "\"whatsapp\"" /opt/data/gateway_state.json' \
+  || fail "WhatsApp started although SEBAS_WHATSAPP_ENABLED is false"
 dc exec -T sebas sh -c 'test -f /opt/hermes/scripts/whatsapp-bridge/node_modules/.hermes-pkg-hash' \
   || fail "WhatsApp bridge dependencies are not baked into the image"
 dc exec -T sebas sh -c 'cmp -s /etc/sebas/SOUL.md /opt/data/SOUL.md' || fail "SOUL.md was not seeded"
