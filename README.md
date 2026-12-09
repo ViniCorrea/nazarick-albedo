@@ -90,6 +90,9 @@ scripts/stack-smoke.sh    # before merging to main or deploying
 
 ## Setting up a Great Tomb
 
+What's still open after the 2026-12-09 migration (restore drill, Sebas pairing, decommissioning
+the old VM) is in [docs/runbook/after-great-tomb.md](docs/runbook/after-great-tomb.md).
+
 [docs/runbook/great-tomb-migration.md](docs/runbook/great-tomb-migration.md) is the full
 procedure: Azure resources, Ansible, clones, secrets, data, and moving the public IP (so DNS
 never changes). In short:
