@@ -59,6 +59,17 @@ Standard_B1ms with 2 GiB). It now hosts every Nazarick service, and Sebas alone 
   row counts matched on all 36 tables, the vault key decrypted the stored connection, and both
   least-privilege roles worked. The rehearsal showed the counts must be compared before the new
   server starts (it syncs at once, adding `jobs` and `sync_runs` rows); the runbook does so.
-- Not yet run against Azure: the Bicep deployment and the full playbook run happen in phase 1
-  of the runbook, on a VM that serves nothing until the production IP moves. The IP
-  swap rehearsal (runbook step 7) has not run yet either.
+- **Executed on 2026-12-09.** The whole runbook ran as written, except the restore drill (it needs
+  the backup identity from the password manager), with about 10 minutes of downtime:
+  - The swap rehearsal passed: a throwaway IP from `rg-treasury` attached to a NIC in
+    `rg-great-tomb` and kept its address after detaching.
+  - Row counts matched on all 36 tables, and the vault key decrypted the stored connections.
+  - `pip-treasury` moved to `nic-great-tomb` with its address unchanged, so DNS was never touched.
+  - A final backup reached R2 before the freeze, and another one ran from the new host.
+  - A deploy went end to end: the workflow posted `/_message/treasury` and Gate ran.
+  - The old VM is deallocated with its disk intact.
+- The execution found two defects, both fixed:
+  - The playbook started the Gate timers on its second run, which would have started treasury
+    against an empty database. It now takes `gate_timers_started=false`.
+  - Sebas's top-level `whatsapp:` config block made Hermes enable WhatsApp despite
+    `WHATSAPP_ENABLED=false`.

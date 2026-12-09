@@ -94,42 +94,43 @@ Placeholders:
    - `infra/` and `deploy/systemd/` removed.
    - The deploy workflow posts to `/_message/treasury`. Its webhook step only warns until the
      switch.
-5. Clone and configure, on `new` as `ainz`:
+5. Clone and configure. Credentials and secrets go **host to host** over SSH, streamed through
+   your machine without touching its disk, so nothing is retyped or pasted. albedo is public;
+   treasury is private and is cloned with the old host's GitHub deploy key, which is copied with
+   the GHCR login:
    ```sh
-   git config --global credential.helper store            # the PAT is stored 0600 in ~/.git-credentials
-   git clone https://github.com/<owner>/nazarick-albedo.git /srv/nazarick/albedo
-   git clone https://github.com/<owner>/nazarick-treasury.git /srv/nazarick/treasury
-   echo '<PAT>' | docker login ghcr.io -u <owner> --password-stdin   # private GHCR images
+   ssh old 'tar -C ~ -cf - .ssh/github_deploy .ssh/github_deploy.pub .ssh/config .ssh/known_hosts .docker/config.json' \
+     | ssh new 'install -d -m 700 ~/.ssh ~/.docker && tar -C ~ -xf - && chmod 600 ~/.ssh/github_deploy ~/.ssh/config ~/.docker/config.json'
+   ssh new 'git clone https://github.com/<owner>/nazarick-albedo.git /srv/nazarick/albedo &&
+            git clone git@github.com:<owner>/nazarick-treasury.git /srv/nazarick/treasury'
    ```
-   Then restore the secrets from the password manager. Paste them in an editor on the host,
-   never as command arguments:
-   - `/srv/nazarick/treasury/deploy/.env`: copied as it is, then edit two lines:
-     - `TREASURY_TRUSTED_PROXIES=172.30.77.10/32` (albedo's Caddy)
-     - remove any `COMPOSE_PROFILES` line
-   - `/srv/nazarick/albedo/.env`: from `.env.example`. Set `TREASURY_SITE_ADDRESS=<host>` and
-     `OPENROUTER_API_KEY`, and keep `SEBAS_WHATSAPP_ENABLED=false` for now.
-   - The vault key, from the password manager:
-     ```sh
-     install -d -m 0700 /srv/nazarick/treasury/deploy/secrets
-     # paste the key into the file (one line, base64), then:
-     sudo chown 10001:10001 /srv/nazarick/treasury/deploy/secrets/treasury_secret_key
-     sudo chmod 0400 /srv/nazarick/treasury/deploy/secrets/treasury_secret_key
-     ```
-     Check it matches the old host. Both commands must print the same hash:
-     ```sh
-     ssh old 'sudo sha256sum /home/treasury/treasury/deploy/secrets/treasury_secret_key' | cut -c1-64
-     ssh new 'sudo sha256sum /srv/nazarick/treasury/deploy/secrets/treasury_secret_key' | cut -c1-64
-     ```
-   - `chmod 600` both `.env` files. Gate refuses to deploy a stack whose `.env` other users can
+   Treasury's secrets (`.env`, `backup.env` and the vault key, which keeps its owner 10001 and
+   mode 0400):
+   ```sh
+   ssh old 'cd ~/treasury/deploy && sudo tar -cpf - .env backup.env secrets' \
+     | ssh new 'cd /srv/nazarick/treasury/deploy && sudo tar --same-owner -xpf - && sudo chown ainz:ainz .env backup.env secrets'
+   ```
+   The vault key must match. Both commands must print the same hash:
+   ```sh
+   ssh old 'sudo sha256sum ~/treasury/deploy/secrets/treasury_secret_key' | cut -c1-64
+   ssh new 'sudo sha256sum /srv/nazarick/treasury/deploy/secrets/treasury_secret_key' | cut -c1-64
+   ```
+   Then on `new`:
+   - Append `TREASURY_TRUSTED_PROXIES=172.30.77.10/32` (albedo's Caddy) to treasury's `.env`, and
+     remove any `COMPOSE_PROFILES` line.
+   - `/srv/nazarick/albedo/.env`: from `.env.example`, `chmod 600`. Set
+     `TREASURY_SITE_ADDRESS` to the same value as treasury's, and keep
+     `SEBAS_WHATSAPP_ENABLED=false` for now.
+   - Both `.env` files must stay 0600. Gate refuses to deploy a stack whose `.env` other users can
      read.
-   - If treasury uses an offsite rclone remote: copy `deploy/backup.env` the same way (0600).
    - Message tokens: run `openssl rand -hex 32` once per project, and store each token in the
      password manager:
      ```sh
      sudo install -m 0640 -o root -g entoma /dev/null /etc/nazarick/message.env
      sudoedit /etc/nazarick/message.env      # MESSAGE_TOKEN_TREASURY=<token>
      ```
-     Set the same token as the GitHub secret `DEPLOY_WEBHOOK_TOKEN` of nazarick-treasury. It's a
+     Set the same token as the GitHub secret `DEPLOY_WEBHOOK_TOKEN` of nazarick-treasury
+     (`gh secret set DEPLOY_WEBHOOK_TOKEN`, value on stdin). It's a
      new value: the old token may be in the old Caddy's logs (ADR 0003).
 6. Second Ansible run. Now that the clones exist, it creates `nazarick-net`, installs
    `gate@albedo.timer` and `gate@treasury.timer` **without starting them**, and starts
@@ -276,7 +277,8 @@ Placeholders:
 Anything written on the new host after the switch is lost on rollback. Bank data comes back with
 the next sync. Manual edits made after the switch don't come back.
 
-1. Swap the IPs back: step 16 with the NIC names exchanged.
+1. If the old VM is deallocated, start it: `az vm start -g rg-treasury -n vm-treasury`. Then
+   swap the IPs back: step 16 with the NIC names exchanged.
 2. On `old`, the database was never touched:
    ```sh
    cd ~/treasury/deploy && docker compose start server backup
