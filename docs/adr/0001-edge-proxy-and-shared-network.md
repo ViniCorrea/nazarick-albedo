@@ -2,6 +2,8 @@
 
 Status: accepted.
 
+Since ADR 0005, Sebas is no longer part of this repository and does not join `nazarick-net`.
+
 ## Context
 
 nazarick-treasury shipped its own Caddy, publishing host ports 80 and 443. A second service

@@ -78,40 +78,8 @@ leaves your password manager.
 
 ## 2. Sebas: key and WhatsApp (when you want him)
 
-Sebas runs and is healthy, with WhatsApp off. To bring him to life:
-
-1. **OpenRouter:**
-   - Create a dedicated API key for Sebas, separate from treasury's, with a monthly spending
-     limit.
-   - Under Settings → Privacy, turn on zero data retention and turn off training on your data.
-     `config.yaml` also denies providers that collect data, but ZDR itself is an account setting.
-2. **A number for Sebas:** use a dedicated WhatsApp number on a phone you control, not one of
-   the couple's.
-3. Open SSH. On the host:
-   ```sh
-   cd /srv/nazarick/albedo
-   nano .env                      # OPENROUTER_API_KEY=<key>   (file stays 0600)
-   docker compose up -d sebas
-   docker compose exec -it -u hermes sebas hermes whatsapp
-   ```
-   - The wizard asks who may message the bot: type the couple's numbers in international format
-     without `+` (for example `5511900000000`).
-   - Scan the QR code with Sebas's phone: Settings → Linked Devices → Link a Device.
-4. Still in `.env`:
-   ```sh
-   SEBAS_WHATSAPP_ENABLED=true
-   SEBAS_WHATSAPP_ALLOWED_USERS=<number 1>,<number 2>
-   ```
-   Then `docker compose up -d sebas`, and wait for `docker compose ps sebas` to show `healthy`.
-5. Test it:
-   - From each allowed phone, send "Olá, Sebas". He answers in PT-BR.
-   - From any other number: no answer at all. That's expected.
-   - Ask him to remember something: he must ask for approval before saving
-     (`memory.write_approval`).
-6. Close SSH.
-
-Don't add toolsets, MCP servers or credentials to Sebas without an ADR first: prompt injection is
-the main risk (AGENTS.md). `scripts/check.sh` refuses the risky toolsets.
+Sebas moved to the `nazarick-sebas` repository (ADR 0005). Follow its
+`docs/runbook/deploy-and-pair.md`; it uses this runbook's "Opening and closing SSH".
 
 ## 3. Pluggy connection 1: `empty_answer`
 
@@ -191,9 +159,7 @@ recovery path is the R2 backups plus the vault key, which task 1 proves.
 ## Day to day, for reference
 
 - Deploys are automatic: merging to `main` triggers Message, and Gate also runs every 15
-  minutes. To deploy now, on the host: `sudo systemctl start gate@treasury` (or `gate@albedo`).
+  minutes. To deploy now, on the host: `sudo systemctl start gate@treasury` (or `gate@albedo`, `gate@sebas`).
   Logs: `journalctl -u gate@treasury -n 30`.
-- `sebas/config.yaml` or `sebas/SOUL.md` changes reach Sebas only after
-  `docker compose restart sebas`, which also wipes his conversation history, by design.
 - `infra/azure/main.bicepparam` and `infra/ansible/inventory.ini` exist only on your machine.
   Keep a copy of the first one in the password manager, because it holds `existingPublicIpId`.
