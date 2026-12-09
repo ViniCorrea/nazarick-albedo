@@ -196,4 +196,4 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-03-01' = {
 }
 
 // With existingPublicIpId set, read the address with `az network public-ip show --ids <id>`.
-output publicIp string = useExistingPublicIp ? '' : pip.properties.ipAddress
+output publicIp string = useExistingPublicIp ? '' : pip!.properties.ipAddress

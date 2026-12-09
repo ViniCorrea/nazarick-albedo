@@ -29,6 +29,9 @@
     # albedo's Caddy on nazarick-net (CADDY_IPV4 in albedo's .env): the only client of Message.
     caddy_ipv4: 172.30.77.10
     message_port: 9000
+    # false during a migration (runbook phase 1): install the Gate timers but keep them stopped,
+    # because a started timer deploys at once, before the database has been copied.
+    gate_timers_started: true
 
   tasks:
     - name: Install base packages
@@ -304,11 +307,11 @@
     - name: Flush handlers before enabling systemd units
       ansible.builtin.meta: flush_handlers
 
-    - name: Enable and start the Gate timer of every cloned project
+    - name: Enable the Gate timer of every cloned project (started unless gate_timers_started=false)
       ansible.builtin.systemd:
         name: "gate@{{ item }}.timer"
-        enabled: true
-        state: started
+        enabled: "{{ gate_timers_started | bool }}"
+        state: "{{ 'started' if gate_timers_started | bool else 'stopped' }}"
       loop: "{{ cloned_projects }}"
       when: albedo_cloned
 

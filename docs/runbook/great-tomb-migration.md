@@ -131,16 +131,14 @@ Placeholders:
      ```
      Set the same token as the GitHub secret `DEPLOY_WEBHOOK_TOKEN` of nazarick-treasury. It's a
      new value: the old token may be in the old Caddy's logs (ADR 0003).
-6. Second Ansible run. Now that the clones exist, it creates `nazarick-net` and installs and
-   starts `gate@albedo.timer`, `gate@treasury.timer` and `message.service`:
+6. Second Ansible run. Now that the clones exist, it creates `nazarick-net`, installs
+   `gate@albedo.timer` and `gate@treasury.timer` **without starting them**, and starts
+   `message.service`:
    ```sh
-   ansible-playbook great-tomb.yml
+   ansible-playbook great-tomb.yml -e gate_timers_started=false
    ```
-   Then **stop the timers again** until the switch, so they don't start treasury against an
-   empty database. On `new`:
-   ```sh
-   sudo systemctl stop gate@albedo.timer gate@treasury.timer
-   ```
+   The timers must stay stopped until step 18. A started timer deploys at once, and it would
+   start treasury against an empty database.
 
 ## Phase 2: rehearse (production unaffected)
 
@@ -251,9 +249,10 @@ Placeholders:
     ```
     `az deployment group what-if` must now show **no change** to `nic-great-tomb`. Without this
     parameter, the next deployment would put the temporary IP back on the new VM.
-18. Turn automatic deploys back on. On `new`:
+18. Turn automatic deploys back on (from `infra/ansible`, with `inventory.ini` now on the
+    production IP):
     ```sh
-    sudo systemctl start gate@albedo.timer gate@treasury.timer
+    ansible-playbook great-tomb.yml
     ```
 
 ## Phase 5: verify (downtime over)
