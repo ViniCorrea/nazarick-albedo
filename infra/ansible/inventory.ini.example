@@ -1,0 +1,3 @@
+# Copy to inventory.ini (gitignored) and set the real address there.
+[great_tomb]
+great-tomb ansible_host=203.0.113.10 ansible_user=ainz

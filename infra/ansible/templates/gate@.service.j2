@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+# Gate: deploy the Nazarick project named by the instance (gate@treasury.service). ADR 0003.
+# Started by message.service (webhook) or gate@<project>.timer (fallback).
+[Unit]
+Description=Gate: deploy Nazarick project %i
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User={{ admin_username }}
+Group={{ admin_username }}
+SupplementaryGroups=docker
+Environment=NAZARICK_ROOT={{ nazarick_root }}
+ExecStart=/usr/bin/python3 {{ nazarick_root }}/albedo/host/gate.py %i
+# Exit 75: another gate run for the same project holds its lock (not a failure).
+SuccessExitStatus=75
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full

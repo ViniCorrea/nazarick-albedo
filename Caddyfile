@@ -1,0 +1,57 @@
+{
+	# HTTP/1.1 and HTTP/2 only, so the stack publishes TCP 80 and 443 and no UDP port
+	# (nazarick-treasury ADR 0004).
+	servers {
+		protocols h1 h2
+	}
+	# The treasury webhook URL carries its secret (/hooks/pluggy/<secret>). Caddy has no access
+	# log, but its error log (http.log.error, for example a 502 while treasury-server is down)
+	# records request.uri: every log entry goes through this filter, which replaces the path
+	# segment. Any access log added later must use the same filter. Checked by
+	# scripts/stack-smoke.sh (moved verbatim from nazarick-treasury deploy/Caddyfile).
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp ^/hooks/pluggy/[^?]+ /hooks/pluggy/REDACTED
+				# The deploy webhook token (ADR 0003): error logs carry request headers.
+				request>headers>X-Deploy-Token delete
+			}
+		}
+	}
+}
+
+# Message, the host's deploy webhook (host/message.py, ADR 0003): POST /_message/<project>.
+# Reachable through any site that imports it; the token in X-Deploy-Token is checked by the
+# listener, and the host firewall admits only Caddy's address to its port.
+(message) {
+	handle /_message/* {
+		reverse_proxy {$MESSAGE_UPSTREAM:host.docker.internal:9000}
+	}
+}
+
+# Headers every Nazarick site sends. Content-Security-Policy is per site (it depends on the app).
+(baseline_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+}
+
+# nazarick-treasury. A hostname in production (Caddy obtains the certificate itself); ":8080"
+# in the smoke override. treasury-server is the network alias of treasury's `server` service on
+# nazarick-net; the database is never on that network.
+{$TREASURY_SITE_ADDRESS} {
+	encode zstd gzip
+	import baseline_headers
+	header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+	import message
+
+	reverse_proxy {$TREASURY_UPSTREAM:treasury-server:8080}
+}

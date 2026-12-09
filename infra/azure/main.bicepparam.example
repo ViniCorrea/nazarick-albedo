@@ -1,0 +1,9 @@
+using './main.bicep'
+
+// Copy to main.bicepparam (gitignored) and put your real public key there.
+param sshPublicKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleSyntheticKeyOnlyDoNotUse ainz@example'
+// Uncomment temporarily during provisioning or maintenance, then remove/set to '' to close port 22:
+// param sshAllowedCidr = '203.0.113.10/32'
+// After the IP swap (runbook phase 4) this must stay set to the production IP's resource ID,
+// /subscriptions/<subscription-id>/resourceGroups/rg-treasury/providers/Microsoft.Network/publicIPAddresses/pip-treasury
+// param existingPublicIpId = '<resource id>'

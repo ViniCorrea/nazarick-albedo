@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+# Message: the host's deploy webhook (POST /_message/<project>), behind Caddy. ADR 0003.
+# Runs as {{ message_user }}: no docker group, no shell; its only right is the sudo rule that
+# starts gate@<project>.service for the projects listed in /etc/sudoers.d/92-{{ message_user }}-gate.
+[Unit]
+Description=Message: Nazarick deploy webhook listener
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ message_user }}
+Group={{ message_user }}
+EnvironmentFile=/etc/nazarick/message.env
+# 0.0.0.0 because Caddy reaches it through the Docker host gateway; ufw admits only Caddy.
+Environment=MESSAGE_BIND=0.0.0.0
+Environment=MESSAGE_PORT={{ message_port }}
+ExecStart=/usr/bin/python3 {{ nazarick_root }}/albedo/host/message.py
+Restart=on-failure
+RestartSec=5s
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

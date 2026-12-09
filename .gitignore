@@ -1,0 +1,55 @@
+# Real configuration and secrets never enter git (AGENTS.md, "Privacy").
+.env
+.env.*
+!.env.example
+*.env
+# Gate contracts are config, not secrets (ADR 0003).
+!.nazarick/gate.env
+secrets/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.age
+age-identity*
+id_rsa*
+id_ed25519*
+
+# Real infrastructure parameters (examples are committed).
+infra/azure/*.bicepparam
+!infra/azure/*.bicepparam.example
+infra/azure/*.json
+infra/ansible/inventory.ini
+*.retry
+
+# Hermes runtime state, should it ever be copied out of a container for debugging.
+memories/
+sessions/
+state.db*
+*.db
+*.db-shm
+*.db-wal
+logs/
+*.log
+auth.json
+creds.json
+whatsapp-session/
+
+# Backups and dumps.
+*.dump
+*.sql.gz
+*.tar
+*.tar.gz
+*.zip
+
+# Local tooling.
+__pycache__/
+*.pyc
+node_modules/
+.agents/HANDOFF.local.md
+.claude/settings.local.json
+.DS_Store
+.idea/
+.vscode/
+*.swp

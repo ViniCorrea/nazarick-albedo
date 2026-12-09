@@ -1,0 +1,24 @@
+# Local smoke overrides only (scripts/stack-smoke.sh): plain HTTP on loopback, no 80/443, and a
+# stub treasury-server on a throwaway network instead of the real nazarick-net.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:18080:8080"
+
+  # Stands in for nazarick-treasury's `server` (same alias, same port) and answers every request
+  # with the body "stub"; stopping it makes Caddy return 502.
+  treasury-stub:
+    image: caddy:2.11.4@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52
+    command: ["caddy", "respond", "--listen", ":8080", "--body", "stub"]
+    networks:
+      nazarick-net:
+        aliases: [treasury-server]
+    read_only: true
+    tmpfs:
+      - /config
+      - /data
+    cap_drop: [ALL]
+    # The caddy binary carries the cap_net_bind_service file capability; exec fails without it.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true

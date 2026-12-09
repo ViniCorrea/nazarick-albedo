@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+# Fallback deploy: runs gate@<project>.service every 15 minutes even if a webhook was missed.
+[Unit]
+Description=Gate: periodic fallback deploy of Nazarick project %i
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target
