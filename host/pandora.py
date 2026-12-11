@@ -4,13 +4,14 @@
 Named after Pandora's Actor, keeper of the treasury. Packs a fixed list of files into a tar,
 encrypts it with `age` to a post-quantum public key and writes it to stdout (`pack`) or uploads it
 with rclone (`upload`). `status` says when an upload last worked; `checksums` lets a restore test
-compare. Nothing unencrypted is written to disk, and no file content is ever logged.
+compare; `restore` puts an unpacked archive back on a rebuilt host. Nothing unencrypted is written to disk, and no file content is ever logged.
 
 Runs as root, from a root-owned copy that Ansible installs, never from the self-updating clone.
 """
 
 from __future__ import annotations
 
+import grp
 import hashlib
 import io
 import json
@@ -175,6 +176,59 @@ def status() -> None:
     print(f"last successful upload: {stamp} ({hours} hours ago)")
 
 
+def owner_of(name: str, directory: Path) -> tuple[int, int]:
+    """Owner on a rebuilt host, by rule: user and group ids differ between machines."""
+    if name.endswith("/treasury_secret_key"):
+        return 10001, 10001  # the treasury container's user
+    if name == "files/etc/message.env":
+        return 0, grp.getgrnam("entoma").gr_gid
+    if name == "files/etc/pandora.env":
+        return 0, 0
+    info = directory.stat()  # clone files belong to the admin user, notes to Sebas's user
+    return info.st_uid, info.st_gid
+
+
+def restore(folder: Path) -> None:
+    """Put the files of an unpacked archive back. Never overwrites a file that differs."""
+    root = Path(setting("NAZARICK_ROOT", "/srv/nazarick"))
+    etc = Path(setting("NAZARICK_ETC", "/etc/nazarick"))
+    memories = Path(setting("SEBAS_MEMORIES", "/var/lib/docker/volumes/sebas_memories/_data"))
+    # Targets come from this fixed list, never from the paths written in the manifest.
+    targets = {f"files/{f}": (root / f, root / f.split("/")[0]) for f in PROJECT_FILES}
+    targets.update({f"files/etc/{f}": (etc / f, etc) for f in ETC_FILES})
+    targets.update({f"files/sebas-memories/{n}": (memories / n, memories) for n in NOTES})
+
+    plan = []
+    for entry in json.loads((folder / "manifest.json").read_text()):
+        name = entry["name"]
+        if name not in targets:
+            continue  # the PC files: copy those back on the PC
+        target, base = targets[name]
+        if not base.is_dir():
+            raise PandoraError(f"{base}: missing; create the clones and start the stacks first")
+        data = (folder / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise PandoraError(f"{name}: damaged in the archive")
+        if os.path.lexists(target):
+            if target.is_symlink() or target.read_bytes() != data:
+                raise PandoraError(f"{target}: exists and differs; move it away first")
+            continue
+        plan.append((name, target, base, data, int(entry["mode"], 8)))
+
+    for name, target, base, data, mode in plan:
+        uid, gid = owner_of(name, base) if os.geteuid() == 0 else (-1, -1)
+        if not target.parent.is_dir():
+            target.parent.mkdir(mode=0o700)
+            if uid != -1:
+                os.chown(target.parent, base.stat().st_uid, base.stat().st_gid)
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            os.fchown(handle.fileno(), uid, gid)
+            os.fchmod(handle.fileno(), mode)
+        print(f"pandora: restored {target}", file=sys.stderr)
+
+
 def main(argv: list[str]) -> int:
     try:
         if argv in (["pack"], ["pack", "--extra-stdin"]):
@@ -182,13 +236,15 @@ def main(argv: list[str]) -> int:
             sys.stdout.buffer.write(encrypt(host_entries() + extra))
         elif argv == ["upload"]:
             upload()
+        elif len(argv) == 2 and argv[0] == "restore":
+            restore(Path(argv[1]))
         elif argv == ["status"]:
             status()
         elif argv == ["checksums"]:
             for entry in host_entries():
                 print(f"{hashlib.sha256(entry.data).hexdigest()}  {entry.name}")
         else:
-            print("usage: pandora.py pack [--extra-stdin] | upload | status | checksums", file=sys.stderr)
+            print("usage: pandora.py pack [--extra-stdin] | upload | status | checksums | restore <folder>", file=sys.stderr)
             return 2
     except (PandoraError, OSError) as exc:
         print(f"pandora: {exc}", file=sys.stderr)

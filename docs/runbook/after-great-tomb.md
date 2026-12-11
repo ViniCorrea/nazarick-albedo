@@ -158,6 +158,8 @@ recovery path is the R2 backups plus the vault key, which task 1 proves.
 
 ## Day to day, for reference
 
+- After changing any setting on the host: `scripts/pandora-pull.sh <folder> ainz@<prod-ip>`
+  (`rebuild-great-tomb.md`).
 - Deploys are automatic: merging to `main` triggers Message, and Gate also runs every 15
   minutes. To deploy now, on the host: `sudo systemctl start gate@treasury` (or `gate@albedo`, `gate@sebas`).
   Logs: `journalctl -u gate@treasury -n 30`.

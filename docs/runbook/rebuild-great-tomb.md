@@ -1,0 +1,88 @@
+# Runbook: back up and rebuild the Great Tomb
+
+Backups are described in ADR 0006. `<host>` is `ainz@<prod-ip>`; opening and closing SSH is in
+`after-great-tomb.md`. **No step here creates, changes or deletes `pip-treasury` or DNS.**
+
+## Set up (once)
+
+1. **Key**, on your PC:
+   ```sh
+   scripts/pandora-age.sh age-keygen -pq -o ~/pandora-identity.txt
+   ```
+   Save the whole file in the password manager. The line starting `# public key: age1pq1` is the
+   public half. Delete the file once the first backup has been verified.
+2. **Cloudflare R2:** a new private bucket used for nothing else. Add a bucket lock rule of 14
+   days and a lifecycle rule deleting objects after 30 days. Create an API token with Object Read
+   & Write on that bucket only.
+3. **On the host:**
+   ```sh
+   sudo install -m 600 -o root -g root /srv/nazarick/albedo/host/pandora.env.example /etc/nazarick/pandora.env
+   sudoedit /etc/nazarick/pandora.env
+   ```
+4. From your PC: `cd infra/ansible && ansible-playbook great-tomb.yml --check --diff`, then without
+   those flags. Then on the host: `sudo systemctl start pandora && journalctl -u pandora -n 5`.
+5. **Verify** (from your PC, in the albedo clone):
+   ```sh
+   scripts/pandora-pull.sh <folder> <host>
+   scripts/pandora-verify.sh <folder>/pandora-<stamp>.tar.age ~/pandora-identity.txt <host>
+   ```
+   Do the same with a file downloaded from the R2 bucket. Every line must say `ok`.
+6. **Azure VM Backup:**
+   ```sh
+   cd infra/azure
+   az deployment group what-if --resource-group rg-great-tomb --template-file backup.bicep   # only creations
+   az deployment group create --resource-group rg-great-tomb --template-file backup.bicep
+   ```
+   In the portal, open `rsv-great-tomb` → Backup items → the VM → *Backup now*, and wait for
+   success.
+
+## Routine
+
+After changing any setting on the host: `scripts/pandora-pull.sh <folder> <host>`.
+
+## Restore path 1: from Azure (fastest, the disk as it was)
+
+In the portal, `rsv-great-tomb` → Backup items → the VM → *Restore VM*:
+
+- **The VM still exists:** choose *Replace existing*. The NIC and its public IP stay.
+- **The VM is gone:** choose *Restore disks*, then create a VM from the restored disk and attach
+  the existing `nic-great-tomb`. If the NIC was deleted with the VM, create one in
+  `vnet-great-tomb` with `nsg-great-tomb`, then attach `pip-treasury` to it. Never create a new
+  public IP for production.
+
+The database is then as old as that point. If treasury's R2 backup is newer, restore it
+(nazarick-treasury's runbook). Check the finance site and `docker ps`.
+
+## Restore path 2: from scratch, with a Pandora file
+
+1. If a broken VM still exists, take a snapshot of its disk first: deleting the VM deletes the
+   disk and NIC with it.
+2. Recover `main.bicepparam` and `inventory.ini` from a PC copy (`files/pc/`, step 5 shows how to
+   open it), or rewrite them from the examples. `main.bicepparam` must set `existingPublicIpId`.
+3. `az deployment group what-if` then `create` with `main.bicep` and SSH open. `pip-treasury` must
+   not appear as created, changed or deleted.
+4. `ansible-playbook great-tomb.yml`, then clone the three repositories into `/srv/nazarick/`
+   (new deploy keys for the private ones, registry login for treasury's images). Do **not** copy
+   any `.env.example` to `.env`.
+5. Decrypt on your PC, in memory only, and send it to the host's memory:
+   ```sh
+   d=$(mktemp -d /dev/shm/restore.XXXXXX)
+   scripts/pandora-age.sh age -d -i ~/pandora-identity.txt <file> | tar -xf - -C "$d"
+   tar -C "$d" -cf - . | ssh <host> 'mkdir -m 700 /dev/shm/restore && tar -C /dev/shm/restore -xf -'
+   ```
+6. On the host, create the empty volumes, then restore:
+   ```sh
+   docker volume create sebas_memories
+   sudo chown 10000:10000 /var/lib/docker/volumes/sebas_memories/_data
+   sudo python3 /usr/local/lib/nazarick/pandora.py restore /dev/shm/restore
+   rm -rf /dev/shm/restore
+   ```
+   On your PC: copy `$d/files/pc/*` back into `infra/` if needed, then `rm -rf "$d"` and delete the
+   identity file.
+7. Restore the database **before** any treasury deploy: run
+   `ansible-playbook great-tomb.yml -e gate_timers_started=false`, then follow steps 12-15 of
+   `great-tomb-migration.md`, taking the dump from treasury's R2 backup (treasury runbook,
+   restore).
+8. `ansible-playbook great-tomb.yml` again (timers on, Pandora's included). Deploy Sebas and pair
+   WhatsApp again (nazarick-sebas runbook).
+9. Check the finance site, then close SSH.

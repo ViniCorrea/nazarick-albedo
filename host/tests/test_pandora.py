@@ -181,6 +181,60 @@ class Pandora(unittest.TestCase):
         _, manifest = self.archive(self.run_pandora("pack"))
         self.assertEqual(listed, {name: e["sha256"] for name, e in manifest.items()})
 
+    def unpacked(self):
+        files, manifest = self.archive(self.run_pandora("pack"))
+        folder = self.tmp / "unpacked"
+        for name, data in {**files, "manifest.json": json.dumps(list(manifest.values())).encode()}.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(data)
+        return folder, files
+
+    def targets(self, files):
+        return {n: self.tmp / REQUIRED[n] if n in REQUIRED else self.memories / Path(n).name for n in files}
+
+    def test_restore_puts_every_file_back_with_its_mode(self):
+        folder, files = self.unpacked()
+        for target in self.targets(files).values():
+            target.chmod(0o600)
+            target.unlink()
+        (self.tmp / "srv/treasury/deploy/secrets").rmdir()
+        result = self.run_pandora("restore", str(folder))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name, target in self.targets(files).items():
+            self.assertEqual(target.read_bytes(), files[name], name)
+        key = self.tmp / "srv/treasury/deploy/secrets/treasury_secret_key"
+        self.assertEqual(key.stat().st_mode & 0o777, 0o400)
+
+    def test_restore_never_overwrites_a_different_file(self):
+        folder, files = self.unpacked()
+        (self.tmp / "srv/albedo/.env").unlink()
+        (self.tmp / "srv/sebas/.env").write_text("newer value\n")
+        self.assertFails(self.run_pandora("restore", str(folder)))
+        self.assertEqual((self.tmp / "srv/sebas/.env").read_text(), "newer value\n")
+        self.assertFalse((self.tmp / "srv/albedo/.env").exists(), "nothing may be written on refusal")
+
+    def test_restore_needs_the_clones(self):
+        folder, _ = self.unpacked()
+        (self.tmp / "srv").rename(self.tmp / "elsewhere")
+        self.assertFails(self.run_pandora("restore", str(folder)))
+
+    def test_restore_ignores_paths_written_in_the_manifest(self):
+        folder, _ = self.unpacked()
+        manifest = json.loads((folder / "manifest.json").read_text())
+        for entry in manifest:
+            entry["path"] = str(self.tmp / "planted")
+        (folder / "manifest.json").write_text(json.dumps(manifest))
+        self.assertEqual(self.run_pandora("restore", str(folder)).returncode, 0)
+        self.assertFalse((self.tmp / "planted").exists())
+
+    def test_restore_owners(self):
+        sys.path.insert(0, str(PANDORA.parent))
+        self.addCleanup(sys.path.remove, str(PANDORA.parent))
+        import pandora
+        self.assertEqual(pandora.owner_of("files/treasury/deploy/secrets/treasury_secret_key", self.tmp), (10001, 10001))
+        self.assertEqual(pandora.owner_of("files/etc/pandora.env", self.tmp), (0, 0))
+        self.assertEqual(pandora.owner_of("files/albedo/.env", self.tmp), (os.getuid(), os.getgid()))
+
 
 if __name__ == "__main__":
     unittest.main()
