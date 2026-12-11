@@ -36,11 +36,8 @@ scripts/check.sh >/dev/null
 echo "== throwaway shared network"
 NAZARICK_NET=$NET NAZARICK_NET_SUBNET=$SUBNET scripts/network.sh >/dev/null
 
-echo "== build sebas (pinned Hermes + locked WhatsApp bridge dependencies)"
-dc build sebas
-
 echo "== start"
-dc up -d --wait --wait-timeout 240
+dc up -d --wait --wait-timeout 120
 
 echo "== routing to treasury-server over the shared network"
 [ "$(curl -fsS http://127.0.0.1:18080/)" = "stub" ] || fail "Caddy did not proxy to treasury-server"
@@ -58,31 +55,6 @@ if echo "$headers" | grep -qi '^server:'; then fail "Server header is not stripp
 echo "== Caddy has its fixed address on the shared network"
 ip=$(docker inspect "$(dc ps -q caddy)" --format "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}")
 [ "$ip" = "$CADDY_IP" ] || fail "Caddy address is $ip, expected $CADDY_IP"
-
-echo "== sebas: healthy, read-only root, RAM-only home, services run as hermes"
-sebas=$(dc ps -q sebas)
-[ "$(docker inspect "$sebas" --format '{{.State.Health.Status}}')" = healthy ] || fail "sebas is not healthy"
-[ "$(docker inspect "$sebas" --format '{{.HostConfig.ReadonlyRootfs}}')" = true ] || fail "sebas root is writable"
-dc exec -T sebas sh -c '! touch /opt/hermes/.smoke 2>/dev/null' || fail "/opt/hermes is writable"
-dc exec -T sebas sh -c 'awk "\$2==\"/opt/data\"{print \$3}" /proc/mounts | grep -qx tmpfs' || fail "/opt/data is not a tmpfs"
-# state.db can appear a moment after the gateway reports itself running.
-for _ in $(seq 1 30); do
-  dc exec -T sebas test -f /opt/data/state.db && db=1 && break
-  sleep 1
-done
-[ "${db:-0}" = 1 ] || fail "state.db never appeared in the tmpfs home"
-dc exec -T sebas sh -c 'awk "\$2==\"/opt/data/memories\"" /proc/mounts | grep -qv tmpfs' \
-  || fail "memories is not on its persistent volume"
-dc exec -T sebas sh -c 'ps -eo user=,args= | grep "[g]ateway run --replace" | grep -q "^hermes "' \
-  || fail "the gateway does not run as the hermes user"
-dc exec -T sebas sh -c 'grep -q "\"gateway_state\":\"running\"" /opt/data/gateway_state.json && ! grep -q "\"whatsapp\"" /opt/data/gateway_state.json' \
-  || fail "WhatsApp started although SEBAS_WHATSAPP_ENABLED is false"
-dc exec -T sebas sh -c 'test -f /opt/hermes/scripts/whatsapp-bridge/node_modules/.hermes-pkg-hash' \
-  || fail "WhatsApp bridge dependencies are not baked into the image"
-dc exec -T sebas sh -c 'cmp -s /etc/sebas/SOUL.md /opt/data/SOUL.md' || fail "SOUL.md was not seeded"
-if dc exec -T sebas sh -c 'ls /opt/data/installs/*/plugins 2>/dev/null | grep -q .'; then
-  fail "Hermes installed plugins at runtime"
-fi
 
 echo "== /_message/* reaches the Message upstream; Caddy never logs the deploy token (502)"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-Deploy-Token: $deploy_token" http://127.0.0.1:18080/_message/treasury)

@@ -23,7 +23,7 @@
     auto_reboot_time: "04:30"
     nazarick_root: /srv/nazarick
     # Projects Gate may deploy: each is a clone at {{ nazarick_root }}/<name> with .nazarick/gate.env.
-    nazarick_projects: [albedo, treasury]
+    nazarick_projects: [albedo, treasury, sebas]
     nazarick_net: nazarick-net
     nazarick_net_subnet: 172.30.77.0/24
     # albedo's Caddy on nazarick-net (CADDY_IPV4 in albedo's .env): the only client of Message.

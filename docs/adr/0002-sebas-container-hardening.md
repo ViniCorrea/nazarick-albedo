@@ -1,6 +1,8 @@
 # ADR 0002: Sebas container hardening (proof of concept)
 
-Status: accepted for the proof of concept. Sebas's capabilities (toolsets, MCP, voice) are not
+Status: superseded by ADR 0005 (Sebas moved to its own repository).
+
+Before that: accepted for the proof of concept. Sebas's capabilities (toolsets, MCP, voice) are not
 decided here; they get their own ADR with the prompt-injection threat model (planned 0003).
 
 ## Context

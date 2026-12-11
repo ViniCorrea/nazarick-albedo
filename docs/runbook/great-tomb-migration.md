@@ -60,7 +60,6 @@ Placeholders:
    - the vault key `treasury_secret_key`
    - the backup identity (age, post-quantum)
    - a read-only GitHub PAT (Contents: Read, Packages: Read)
-   - the OpenRouter key for Sebas
 4. Check that the latest nightly backup reached R2.
 
 ## Phase 1: build the Great Tomb (production unaffected)
@@ -119,8 +118,7 @@ Placeholders:
    - Append `TREASURY_TRUSTED_PROXIES=172.30.77.10/32` (albedo's Caddy) to treasury's `.env`, and
      remove any `COMPOSE_PROFILES` line.
    - `/srv/nazarick/albedo/.env`: from `.env.example`, `chmod 600`. Set
-     `TREASURY_SITE_ADDRESS` to the same value as treasury's, and keep
-     `SEBAS_WHATSAPP_ENABLED=false` for now.
+     `TREASURY_SITE_ADDRESS` to the same value as treasury's.
    - Both `.env` files must stay 0600. Gate refuses to deploy a stack whose `.env` other users can
      read.
    - Message tokens: run `openssl rand -hex 32` once per project, and store each token in the
@@ -165,11 +163,8 @@ Placeholders:
    fallback.
 8. Prove the backups: run treasury's restore drill (treasury runbook, "Restore drill") on the
    newest R2 backup. It must end with `RESTORE OK`.
-9. Build and start Sebas alone, to check that it comes up. On `new`:
-   ```sh
-   cd /srv/nazarick/albedo && docker compose build sebas && docker compose up -d sebas
-   docker compose ps    # sebas healthy
-   ```
+9. Sebas now lives in nazarick-sebas (ADR 0005) and is deployed by that repository's
+   `docs/runbook/deploy-and-pair.md`. Nothing to do here.
 
 ## Phase 3: carry the certificates over (production unaffected)
 
@@ -267,8 +262,6 @@ Placeholders:
 - [ ] A deploy works end to end: run nazarick-treasury's `deploy` workflow manually (it posts
   `/_message/treasury`). Then on `new`: `journalctl -u gate@treasury -n 20` ends with
   `gate: treasury: done`.
-- [ ] Sebas: pair WhatsApp (albedo README), set `SEBAS_WHATSAPP_ENABLED=true` and the allowed
-  numbers, run `docker compose up -d sebas`.
 - [ ] Close SSH on the NSG: rerun the `az deployment group create` from step 1 with
   `sshAllowedCidr=''` (and `existingPublicIpId` still set).
 
