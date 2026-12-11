@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Daily, before the 04:30 automatic reboot; a missed run happens at the next boot.
+[Unit]
+Description=Pandora: daily settings backup
+
+[Timer]
+OnCalendar=*-*-* 04:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

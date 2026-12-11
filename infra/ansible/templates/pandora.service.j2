@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+# Pandora: the daily encrypted copy of this host's settings to R2 (ADR 0006).
+[Unit]
+Description=Pandora: upload the encrypted settings backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Root, to read the vault key and Sebas's memory volume; runs the root-owned copy only.
+EnvironmentFile=/etc/nazarick/pandora.env
+Environment=NAZARICK_ROOT={{ nazarick_root }}
+Environment=RCLONE_CONFIG=/dev/null
+ExecStart=/usr/bin/python3 /usr/local/lib/nazarick/pandora.py upload
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pandora
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
