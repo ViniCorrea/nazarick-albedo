@@ -29,6 +29,12 @@
     # albedo's Caddy on nazarick-net (CADDY_IPV4 in albedo's .env): the only client of Message.
     caddy_ipv4: 172.30.77.10
     message_port: 9000
+    # Pandora (ADR 0006). Debian's age has no post-quantum keys: pinned official release.
+    age_version: "1.4.0"
+    age_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+    age_sha256:
+      amd64: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+      arm64: 2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436
     # false during a migration (runbook phase 1): install the Gate timers but keep them stopped,
     # because a started timer deploys at once, before the database has been copied.
     gate_timers_started: true
@@ -47,6 +53,7 @@
           - unattended-upgrades
           - python3
           - sudo
+          - rclone
         state: present
 
     - name: Read current system timezone
@@ -326,6 +333,85 @@
         enabled: true
         state: started
       when: albedo_cloned and message_env.stat.exists
+
+    # --- Pandora: encrypted settings backup -------------------------------------------------
+
+    - name: Download the pinned age release
+      ansible.builtin.get_url:
+        url: "https://github.com/FiloSottile/age/releases/download/v{{ age_version }}/age-v{{ age_version }}-linux-{{ age_arch }}.tar.gz"
+        dest: "/var/cache/age-v{{ age_version }}.tar.gz"
+        checksum: "sha256:{{ age_sha256[age_arch] }}"
+        mode: "0644"
+
+    - name: Install age
+      ansible.builtin.unarchive:
+        src: "/var/cache/age-v{{ age_version }}.tar.gz"
+        dest: /usr/local/bin
+        remote_src: true
+        include: [age/age]
+        extra_opts: [--strip-components=1]
+        owner: root
+        group: root
+      when: not ansible_check_mode
+
+    - name: Ensure the directory for root-run Nazarick tools exists
+      ansible.builtin.file:
+        path: /usr/local/lib/nazarick
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # A copy, not the clone: root must not run code that updates itself from GitHub.
+    - name: Install Pandora
+      ansible.builtin.copy:
+        src: ../../host/pandora.py
+        dest: /usr/local/lib/nazarick/pandora.py
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Ensure Pandora's state directory exists
+      ansible.builtin.file:
+        path: /var/lib/pandora
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Install Pandora systemd units
+      ansible.builtin.template:
+        src: "templates/{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - pandora.service
+        - pandora.timer
+      register: pandora_units
+
+    - name: Check if Pandora is configured
+      ansible.builtin.stat:
+        path: /etc/nazarick/pandora.env
+      register: pandora_env
+
+    - name: Keep pandora.env private
+      ansible.builtin.file:
+        path: /etc/nazarick/pandora.env
+        owner: root
+        group: root
+        mode: "0600"
+      when: pandora_env.stat.exists
+
+    - name: Enable the daily Pandora timer
+      ansible.builtin.systemd:
+        name: pandora.timer
+        enabled: true
+        state: started
+        daemon_reload: "{{ pandora_units is changed }}"
+      # In a dry run the unit files are not written yet, and systemd cannot find the timer.
+      when: pandora_env.stat.exists and not (ansible_check_mode and pandora_units is changed)
 
   handlers:
     - name: Reload systemd

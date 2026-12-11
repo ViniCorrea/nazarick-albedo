@@ -33,6 +33,8 @@ finance, with its own database and backups; `nazarick-sebas`: the household's as
 - `scripts/`: `network.sh` (create/verify `nazarick-net`), `check.sh`, `stack-smoke.sh`
 - `host/`: `gate.py` (deploy runner) and `message.py` (deploy webhook), Python stdlib only, with
   `host/tests/` (ADR 0003); `.nazarick/gate.env` is this repository's own Gate contract
+- `host/pandora.py` (encrypted settings backup, with `scripts/pandora-*.sh` for the PC) and
+  `infra/azure/backup.bicep` (VM backup), ADR 0006
 - `infra/azure/main.bicep`, `infra/ansible/great-tomb.yml` (+ `templates/`): the Great Tomb host
   (ADR 0004); real `*.bicepparam` and `inventory.ini` are gitignored
 - `docs/adr/`: architecture decisions; `docs/runbook/`: operational procedures

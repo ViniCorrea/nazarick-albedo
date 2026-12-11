@@ -14,6 +14,7 @@ domain keeps its own code and data in its own repository (`nazarick-treasury`, p
 | `nazarick-net` | | External Docker bridge network shared by albedo and the domains' HTTP services (ADR 0001) |
 | Deploy runner | Gate (the teleport spell) | `gate@<project>`: pulls a project and brings its stack up to date (ADR 0003) |
 | Deploy webhook | Message (the remote-communication spell) | `POST /_message/<project>` from CI starts Gate; runs as `entoma`, the Pleiades maid who carries messages (ADR 0003) |
+| Backup | Pandora (Pandora's Actor, keeper of the treasury) | Encrypted copy of the host's settings, daily to R2 and on demand to a PC; plus Azure VM Backup (ADR 0006, [rebuild guide](docs/runbook/rebuild-great-tomb.md)) |
 
 Everything is provider-neutral: it runs on Azure today and moves to any VPS with Ansible,
 `git clone`, the `.env` files and `docker compose up -d`.
