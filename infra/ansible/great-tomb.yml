@@ -410,7 +410,8 @@
         enabled: true
         state: started
         daemon_reload: "{{ pandora_units is changed }}"
-      when: pandora_env.stat.exists
+      # In a dry run the unit files are not written yet, and systemd cannot find the timer.
+      when: pandora_env.stat.exists and not (ansible_check_mode and pandora_units is changed)
 
   handlers:
     - name: Reload systemd

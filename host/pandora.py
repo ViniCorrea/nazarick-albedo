@@ -198,7 +198,7 @@ def restore(folder: Path) -> None:
     targets.update({f"files/etc/{f}": (etc / f, etc) for f in ETC_FILES})
     targets.update({f"files/sebas-memories/{n}": (memories / n, memories) for n in NOTES})
 
-    plan = []
+    plan, same = [], []
     for entry in json.loads((folder / "manifest.json").read_text()):
         name = entry["name"]
         if name not in targets:
@@ -212,8 +212,15 @@ def restore(folder: Path) -> None:
         if os.path.lexists(target):
             if target.is_symlink() or target.read_bytes() != data:
                 raise PandoraError(f"{target}: exists and differs; move it away first")
+            same.append((name, target, base, int(entry["mode"], 8)))
             continue
         plan.append((name, target, base, data, int(entry["mode"], 8)))
+
+    # Same content already there (copied by hand, say): still give it the right owner and mode.
+    for name, target, base, mode in same:
+        if os.geteuid() == 0:
+            os.chown(target, *owner_of(name, base), follow_symlinks=False)
+        os.chmod(target, mode)
 
     for name, target, base, data, mode in plan:
         uid, gid = owner_of(name, base) if os.geteuid() == 0 else (-1, -1)

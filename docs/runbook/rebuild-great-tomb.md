@@ -45,10 +45,18 @@ After changing any setting on the host: `scripts/pandora-pull.sh <folder> <host>
 In the portal, `rsv-great-tomb` → Backup items → the VM → *Restore VM*:
 
 - **The VM still exists:** choose *Replace existing*. The NIC and its public IP stay.
-- **The VM is gone:** choose *Restore disks*, then create a VM from the restored disk and attach
-  the existing `nic-great-tomb`. If the NIC was deleted with the VM, create one in
-  `vnet-great-tomb` with `nsg-great-tomb`, then attach `pip-treasury` to it. Never create a new
-  public IP for production.
+- **The VM is gone:** prefer path 2, which keeps `main.bicep` working. If you need the old disk
+  anyway, choose *Restore disks*, create a VM from the restored disk, and give it a NIC in
+  `vnet-great-tomb` with `nsg-great-tomb` and `pip-treasury` (the old NIC is deleted together with
+  the VM). Never create a new public IP for production.
+
+  `main.bicep` cannot deploy over a VM made from a restored disk. From then on, **do not run it**;
+  open and close SSH with the firewall rule alone:
+  ```sh
+  az network nsg rule create -g rg-great-tomb --nsg-name nsg-great-tomb -n allow-ssh --priority 120 \
+    --direction Inbound --access Allow --protocol Tcp --source-address-prefixes <your-ip>/32 --destination-port-ranges 22
+  az network nsg rule delete -g rg-great-tomb --nsg-name nsg-great-tomb -n allow-ssh
+  ```
 
 The database is then as old as that point. If treasury's R2 backup is newer, restore it
 (nazarick-treasury's runbook). Check the finance site and `docker ps`.
@@ -79,10 +87,12 @@ The database is then as old as that point. If treasury's R2 backup is newer, res
    ```
    On your PC: copy `$d/files/pc/*` back into `infra/` if needed, then `rm -rf "$d"` and delete the
    identity file.
-7. Restore the database **before** any treasury deploy: run
-   `ansible-playbook great-tomb.yml -e gate_timers_started=false`, then follow steps 12-15 of
-   `great-tomb-migration.md`, taking the dump from treasury's R2 backup (treasury runbook,
-   restore).
+7. Restore the database **before** any treasury deploy:
+   `ansible-playbook great-tomb.yml -e gate_timers_started=false`, then start only the database
+   (`great-tomb-migration.md` step 12) and load the newest dump from treasury's R2 backup into it
+   (nazarick-treasury's runbook, restore). Steps 13 and 14 there copy from the old VM and do not
+   apply: compare the table counts with the backup's manifest instead. Then start the rest
+   (step 15).
 8. `ansible-playbook great-tomb.yml` again (timers on, Pandora's included). Deploy Sebas and pair
    WhatsApp again (nazarick-sebas runbook).
 9. Check the finance site, then close SSH.

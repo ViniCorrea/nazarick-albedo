@@ -205,6 +205,13 @@ class Pandora(unittest.TestCase):
         key = self.tmp / "srv/treasury/deploy/secrets/treasury_secret_key"
         self.assertEqual(key.stat().st_mode & 0o777, 0o400)
 
+    def test_restore_fixes_the_mode_of_an_identical_file(self):
+        folder, _ = self.unpacked()
+        key = self.tmp / "srv/treasury/deploy/secrets/treasury_secret_key"
+        key.chmod(0o644)
+        self.assertEqual(self.run_pandora("restore", str(folder)).returncode, 0)
+        self.assertEqual(key.stat().st_mode & 0o777, 0o400)
+
     def test_restore_never_overwrites_a_different_file(self):
         folder, files = self.unpacked()
         (self.tmp / "srv/albedo/.env").unlink()
