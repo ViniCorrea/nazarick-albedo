@@ -32,7 +32,7 @@ docker run --rm -e TREASURY_SITE_ADDRESS -v "$PWD/Caddyfile:/etc/caddy/Caddyfile
   caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
   || fail "caddy validate failed"
 
-echo "== host tools: gate and message unit tests"
+echo "== host tools: gate, message and pandora unit tests"
 python3 -m unittest discover -s host/tests >/dev/null 2>&1 || fail "host/tests failed (run: python3 -m unittest discover -s host/tests -v)"
 
 echo "== the Gate contract is tracked by git (not swallowed by an ignore rule)"
