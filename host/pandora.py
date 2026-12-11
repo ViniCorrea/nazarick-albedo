@@ -153,8 +153,10 @@ def upload() -> None:
     stamp = datetime.now(timezone.utc).strftime(STAMP)
     data = encrypt(host_entries())
     # rclone's output is dropped: it can name the endpoint or the key id. Run it by hand to debug.
-    result = subprocess.run(["rclone", "rcat", f"{remote}/pandora-{stamp}.tar.age"], input=data,
-                            capture_output=True)
+    # --s3-no-head: R2 answers the check rclone 1.60 makes after an upload with 501, so the file
+    # arrives but rclone reports a failure.
+    result = subprocess.run(["rclone", "rcat", "--s3-no-head", f"{remote}/pandora-{stamp}.tar.age"],
+                            input=data, capture_output=True)
     if result.returncode != 0:
         raise PandoraError(f"upload failed (rclone exit {result.returncode})")
     state = state_file()
