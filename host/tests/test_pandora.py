@@ -27,7 +27,7 @@ FAKE_AGE = '#!/bin/sh\n[ -z "$FAIL_AGE" ] || { echo partial; exit 1; }\necho ENC
 # Like R2 with rclone 1.60: without --s3-no-head the upload lands but rclone ends in an error (501).
 FAKE_RCLONE = ('#!/bin/sh\n[ -z "$FAIL_RCLONE" ] || { echo "endpoint-secret" >&2; exit 3; }\n'
                'case " $* " in *" --s3-no-head "*) ;; *) echo "501 Not Implemented" >&2; exit 1 ;; esac\n'
-               'exec cat >"$FAKE_REMOTE/${2##*/}"\n')
+               'for last; do :; done\nexec cat >"$FAKE_REMOTE/${last##*/}"\n')
 
 
 class Pandora(unittest.TestCase):
