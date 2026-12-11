@@ -26,15 +26,12 @@ resource vault 'Microsoft.RecoveryServices/vaults@2024-04-01' = {
   }
   properties: {
     publicNetworkAccess: 'Enabled'
-  }
-}
-
-// Locally redundant: the other layers (R2, the owner's PC) are the off-Azure copies.
-resource storage 'Microsoft.RecoveryServices/vaults/backupstorageconfig@2024-04-01' = {
-  parent: vault
-  name: 'vaultstorageconfig'
-  properties: {
-    storageModelType: 'LocallyRedundant'
+    // Locally redundant: the other layers (R2, the owner's PC) are the off-Azure copies. New vaults
+    // accept this only here, not through backupstorageconfig.
+    redundancySettings: {
+      standardTierStorageRedundancy: 'LocallyRedundant'
+      crossRegionRestore: 'Disabled'
+    }
   }
 }
 
@@ -78,5 +75,4 @@ resource protectedVm 'Microsoft.RecoveryServices/vaults/backupFabrics/protection
     policyId: policy.id
     sourceResourceId: vm.id
   }
-  dependsOn: [storage]
 }
