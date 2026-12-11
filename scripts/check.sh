@@ -55,6 +55,9 @@ fi
 echo "== shell scripts parse"
 for f in scripts/*.sh; do bash -n "$f" || fail "$f does not parse"; done
 
+echo "== pandora PC scripts"
+scripts/tests/test_pandora_pull.sh >/dev/null 2>&1 || fail "scripts/tests/test_pandora_pull.sh failed (run it to see why)"
+
 echo "== tracked files hold no real data"
 # Phone numbers (10+ digits in a row), OpenRouter/OpenAI/Anthropic keys, private keys, CPF/CNPJ
 # shapes.
