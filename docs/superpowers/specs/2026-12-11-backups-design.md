@@ -70,6 +70,9 @@ shows only creations.
 It copies the whole disk, so it includes the WhatsApp keys and memory notes. Whoever controls the
 Azure account can restore them. The owner accepted this.
 
+*(Update 2026-12-12: Sebas now also has volumes for conversations and reminders, also on the
+disk; see ADR 0006, "Sebas's volumes".)*
+
 ## Restoring
 
 `docs/runbook/rebuild-great-tomb.md`, two paths:

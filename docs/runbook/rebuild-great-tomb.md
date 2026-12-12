@@ -61,6 +61,14 @@ In the portal, `rsv-great-tomb` → Backup items → the VM → *Restore VM*:
 The database is then as old as that point. If treasury's R2 backup is newer, restore it
 (nazarick-treasury's runbook). Check the finance site and `docker ps`.
 
+The disk comes back as a snapshot taken while the VM ran, so SQLite files (`sebas_home/state.db`,
+`sebas_pleiades/pleiades.db`) are as after a power cut. Before starting Sebas, run SQLite's
+`PRAGMA integrity_check` on both (a throwaway container with `sqlite3`, volumes mounted, stack
+stopped); it must answer `ok`. For `state.db` a bad result is not worth repairing: wipe `sebas_home`
+(nazarick-sebas runbook, Daily operations). For `pleiades.db`, restore from the R2 copy once ADR
+0007 is in place, else accept an empty database.
+WhatsApp keys from an old point can also be refused by the phone: pair again if so.
+
 ## Restore path 2: from scratch, with a Pandora file
 
 1. If a broken VM still exists, take a snapshot of its disk first: deleting the VM deletes the
@@ -95,4 +103,8 @@ The database is then as old as that point. If treasury's R2 backup is newer, res
    (step 15).
 8. `ansible-playbook great-tomb.yml` again (timers on, Pandora's included). Deploy Sebas and pair
    WhatsApp again (nazarick-sebas runbook).
+   A rebuild from a Pandora file brings back the memory notes only: Sebas starts with no
+   conversation history (`sebas_home`), no reminders (`sebas_pleiades`) and no pairing. The last
+   two exist only in the Azure disk backup (ADR 0006): if you want them, use path 1 (or *Restore
+   disks* and copy the volume out). Tell the members before they find their reminders gone.
 9. Check the finance site, then close SSH.
