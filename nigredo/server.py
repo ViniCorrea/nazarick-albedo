@@ -275,6 +275,11 @@ class _NigredoHTTPServer(ThreadingHTTPServer):
             request.settimeout(SOCKET_TIMEOUT)  # type: ignore[attr-defined]
         super().finish_request(request, client_address)  # type: ignore[arg-type]
 
+    def handle_error(self, request: object, client_address: object) -> None:
+        # Never print client IP addresses or tracebacks to stderr.
+        stream = self.log_stream if self.log_stream is not None else sys.stderr
+        print("nigredo: request handling error", file=stream, flush=True)
+
 
 class _PresenceHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -295,6 +300,8 @@ class _PresenceHandler(BaseHTTPRequestHandler):
 
     def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
         # Override stdlib HTML error generator so unparsed input is never echoed back.
+        if getattr(self, "request_version", "HTTP/0.9") == "HTTP/0.9":
+            self.request_version = self.protocol_version
         self.close_connection = True
         self._respond(int(code), b"", content_type="text/plain; charset=utf-8")
 
@@ -320,8 +327,10 @@ class _PresenceHandler(BaseHTTPRequestHandler):
         if status != 204 and body:
             self.wfile.write(body)
         if status >= 400:
-            known_path = self.path if self.path in ("/healthz", "/presence") else "<other>"
-            self._emit_log(f"{self.command} {known_path} -> {status}")
+            raw_cmd = getattr(self, "command", None) or "-"
+            raw_path = getattr(self, "path", None)
+            known_path = raw_path if raw_path in ("/healthz", "/presence") else "<other>"
+            self._emit_log(f"{raw_cmd} {known_path} -> {status}")
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/healthz":
@@ -368,12 +377,17 @@ class _PresenceHandler(BaseHTTPRequestHandler):
             self._respond(400, b"transfer-encoding not supported")
             return
 
-        raw_len = self.headers.get("Content-Length")
-        if raw_len is None or not raw_len.strip().isdigit():
+        cl_values = self.headers.get_all("Content-Length") or []
+        if len(cl_values) != 1:
             self.close_connection = True
             self._respond(400, b"invalid content-length")
             return
-        length = int(raw_len.strip())
+        raw_len = cl_values[0].strip()
+        if not raw_len.isascii() or not raw_len.isdigit():
+            self.close_connection = True
+            self._respond(400, b"invalid content-length")
+            return
+        length = int(raw_len)
         if length > MAX_BODY_BYTES:
             self.close_connection = True
             self._respond(413, b"payload too large")

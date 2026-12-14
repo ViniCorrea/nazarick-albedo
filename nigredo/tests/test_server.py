@@ -467,6 +467,52 @@ class NigredoServerTests(unittest.TestCase):
         self.assertNotIn(READ_TOKEN, logs)
         self.assertNotIn(secret_body_marker, logs)
 
+    def test_malformed_request_line_returns_error_without_traceback_or_ip(self) -> None:
+        log_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf), RunningServer(
+            self.state_path, self.clock, log_stream=log_buf
+        ) as srv:
+            self.assertEqual(srv.raw_status(b"BADREQUEST\r\n"), 400)
+            self.assertEqual(
+                srv.raw_status(b"GET /presence HTTP/2.0\r\nHost: localhost\r\n\r\n"),
+                505,
+            )
+
+        combined = log_buf.getvalue() + stderr_buf.getvalue()
+        self.assertNotIn("Traceback", combined)
+        self.assertNotIn("AttributeError", combined)
+        self.assertNotIn("127.0.0.1", combined)
+
+    def test_non_ascii_and_duplicate_content_length_return_400(self) -> None:
+        log_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf), RunningServer(
+            self.state_path, self.clock, log_stream=log_buf
+        ) as srv:
+            non_ascii_len = (
+                b"POST /presence HTTP/1.1\r\n"
+                b"Host: localhost\r\n"
+                + f"Authorization: Bearer {INGEST_TOKEN}\r\n".encode("ascii")
+                + b"Content-Length: \xb2\r\n\r\n"
+            )
+            self.assertEqual(srv.raw_status(non_ascii_len), 400)
+
+            duplicate_len = (
+                f"POST /presence HTTP/1.1\r\n"
+                f"Host: localhost\r\n"
+                f"Authorization: Bearer {INGEST_TOKEN}\r\n"
+                f"Content-Length: 17\r\n"
+                f"Content-Length: 17\r\n\r\n"
+                f'{{"present":["a"]}}'
+            ).encode("ascii")
+            self.assertEqual(srv.raw_status(duplicate_len), 400)
+
+        combined = log_buf.getvalue() + stderr_buf.getvalue()
+        self.assertNotIn("Traceback", combined)
+        self.assertNotIn("ValueError", combined)
+        self.assertNotIn("127.0.0.1", combined)
+
 
 if __name__ == "__main__":
     unittest.main()
