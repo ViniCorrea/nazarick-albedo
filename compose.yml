@@ -1,6 +1,7 @@
 # nazarick-albedo production stack. Settings come from .env next to this file (see .env.example).
-# Only Caddy publishes ports (TCP 80 and 443). Everything joins the external nazarick-net, which
-# scripts/network.sh creates once per host. Albedo never joins a network that holds a database.
+# Only Caddy publishes ports (TCP 80 and 443). Caddy joins the external nazarick-net and compose-
+# scoped albedo-internal; Nigredo joins only internal networks (albedo-internal and nigredo-net,
+# zero internet route). Albedo never joins a network that holds a database (ADR 0001, ADR 0008).
 name: albedo
 
 services:
@@ -14,6 +15,7 @@ services:
       TREASURY_SITE_ADDRESS: ${TREASURY_SITE_ADDRESS:?set TREASURY_SITE_ADDRESS in .env}
       TREASURY_UPSTREAM: ${TREASURY_UPSTREAM:-treasury-server:8080}
       MESSAGE_UPSTREAM: ${MESSAGE_UPSTREAM:-host.docker.internal:9000}
+      NIGREDO_UPSTREAM: ${NIGREDO_UPSTREAM:-nigredo:8090}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -25,6 +27,7 @@ services:
         # Fixed so treasury's TREASURY_TRUSTED_PROXIES and the host firewall rule for the deploy
         # hook can name Caddy exactly (ADR 0001). Nothing else may take this address.
         ipv4_address: ${CADDY_IPV4:-172.30.77.10}
+      albedo-internal: {}
     logging:
       driver: local
       options:
@@ -38,11 +41,50 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  nigredo:
+    build: ./nigredo
+    restart: unless-stopped
+    user: "10002:10002"
+    environment:
+      NIGREDO_INGEST_TOKEN: ${NIGREDO_INGEST_TOKEN:-}
+      NIGREDO_READ_TOKEN: ${NIGREDO_READ_TOKEN:-}
+    volumes:
+      - nigredo_data:/data
+    networks:
+      - albedo-internal
+      - nigredo-net
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 2s
+
 networks:
   nazarick-net:
     external: true
     name: ${NAZARICK_NET:-nazarick-net}
+  albedo-internal:
+    internal: true
+  nigredo-net:
+    external: true
+    name: ${NIGREDO_NET:-nigredo-net}
 
 volumes:
   caddy_data:
   caddy_config:
+  nigredo_data:

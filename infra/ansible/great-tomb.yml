@@ -26,6 +26,7 @@
     nazarick_projects: [albedo, treasury, sebas]
     nazarick_net: nazarick-net
     nazarick_net_subnet: 172.30.77.0/24
+    nigredo_net: nigredo-net
     # albedo's Caddy on nazarick-net (CADDY_IPV4 in albedo's .env): the only client of Message.
     caddy_ipv4: 172.30.77.10
     message_port: 9000
@@ -269,11 +270,12 @@
         cloned_projects: "{{ project_clones.results | selectattr('stat.exists') | map(attribute='item') | list }}"
         albedo_cloned: "{{ 'albedo' in (project_clones.results | selectattr('stat.exists') | map(attribute='item') | list) }}"
 
-    - name: Create or verify the shared network
+    - name: Create or verify the shared networks
       ansible.builtin.command: "{{ nazarick_root }}/albedo/scripts/network.sh"
       environment:
         NAZARICK_NET: "{{ nazarick_net }}"
         NAZARICK_NET_SUBNET: "{{ nazarick_net_subnet }}"
+        NIGREDO_NET: "{{ nigredo_net }}"
       become_user: "{{ admin_username }}"
       register: network_result
       changed_when: "'created' in network_result.stdout"

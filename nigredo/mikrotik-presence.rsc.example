@@ -1,0 +1,80 @@
+# Nigredo Wi-Fi presence heartbeat for MikroTik RouterOS v7 (example template).
+#
+# Never commit real hostnames, MAC addresses, or tokens to git. Copy these commands into a local
+# scratch file (or apply over SSH / WinBox) after replacing the synthetic placeholders below:
+#   - https://example.com/_presence  -> your albedo site URL + /_presence
+#   - REPLACE_WITH_NIGREDO_INGEST_TOKEN -> NIGREDO_INGEST_TOKEN from /srv/nazarick/albedo/.env
+#   - 02:00:00:00:00:01 / 02:00:00:00:00:02 -> household phones' Wi-Fi MACs (uppercase)
+#
+# Prerequisites:
+# 1. On each member's phone, disable private/randomized Wi-Fi MAC rotation for the home SSID once
+#    so its home MAC stays stable without affecting public Wi-Fi networks.
+# 2. Ensure RouterOS trusts Let's Encrypt certificates (`check-certificate=yes` requires CA trust):
+#      # RouterOS 7.19+: enable the built-in Mozilla root CA bundle
+#      /certificate/settings/set builtin-trust-anchors=trusted
+#      # Older RouterOS 7.x without builtin-trust-anchors: import Let's Encrypt ISRG Root X1 into
+#      # /certificate before enabling the scheduler.
+# 3. Direct Wi-Fi / CAPsMAN vs bridged external AP:
+#    - Default (`useBridgeFallback=false`): queries `/interface/wifi/registration-table` (RouterOS
+#      7.13+ `wifi` menu; replace with `/interface/wireless/registration-table` if using the legacy
+#      `wireless` package).
+#    - Bridged AP (`useBridgeFallback=true`): when Wi-Fi runs on a separate bridged access point
+#      wired into a RouterOS LAN bridge, wireless registration on the router is empty. Set
+#      `useBridgeFallback true` below to check `/interface/bridge/host` instead; when a configured
+#      MAC has aged out of the bridge table, the script sends a 1-packet LAN ping to its bound DHCP
+#      lease address so sleeping phones at home refresh ARP/L2 presence before checking again.
+
+/system/script/add name="nigredo-presence" policy=read,write,test source={
+    :local nigredoUrl "https://example.com/_presence"
+    :local nigredoToken "REPLACE_WITH_NIGREDO_INGEST_TOKEN"
+    :local macA "02:00:00:00:00:01"
+    :local macB "02:00:00:00:00:02"
+    :local useBridgeFallback false
+
+    :local isSeen do={
+        :if ([:len [/interface/wifi/registration-table/find where mac-address=$mac]] > 0) do={
+            :return true
+        }
+        :if ($bridgeFallback) do={
+            :if ([:len [/interface/bridge/host/find where mac-address=$mac and !local]] > 0) do={
+                :return true
+            }
+            :local leaseIds [/ip/dhcp-server/lease/find where mac-address=$mac and status="bound"]
+            :if ([:len $leaseIds] > 0) do={
+                :local ip [/ip/dhcp-server/lease/get [:pick $leaseIds 0] active-address]
+                :if ([:len $ip] > 0) do={
+                    :do { [/tool/ping address=$ip count=1 interval=200ms] } on-error={}
+                    :if ([:len [/interface/bridge/host/find where mac-address=$mac and !local]] > 0) do={
+                        :return true
+                    }
+                }
+            }
+        }
+        :return false
+    }
+
+    :local items ""
+    :if ([$isSeen mac=$macA bridgeFallback=$useBridgeFallback]) do={
+        :set items "\"a\""
+    }
+    :if ([$isSeen mac=$macB bridgeFallback=$useBridgeFallback]) do={
+        :if ([:len $items] > 0) do={
+            :set items ($items . ",\"b\"")
+        } else={
+            :set items "\"b\""
+        }
+    }
+
+    :local payload ("{\"present\":[" . $items . "]}")
+    :local headers ("Authorization: Bearer " . $nigredoToken . ",Content-Type: application/json")
+
+    :do {
+        /tool/fetch mode=https check-certificate=yes url=$nigredoUrl \
+            http-method=post http-header-field=$headers http-data=$payload output=none
+    } on-error={
+        :log warning "nigredo: presence post failed"
+    }
+}
+
+/system/scheduler/add name="nigredo-presence" interval=30s start-time=startup \
+    policy=read,write,test on-event="/system/script/run nigredo-presence"
