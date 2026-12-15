@@ -12,6 +12,7 @@ domain keeps its own code and data in its own repository (`nazarick-treasury`, p
 | Admin user | `ainz` | Ainz Ooal Gown, ruler of the Tomb: owns the clones under `/srv/nazarick/<project>` |
 | `caddy` | | Edge reverse proxy: the only owner of host ports 80/443, TLS certificates, routing to every Nazarick service |
 | `nazarick-net` | | External Docker bridge network shared by albedo and the domains' HTTP services (ADR 0001) |
+| `nigredo` | Nigredo (Albedo's divination sister) | Shared household presence service behind `POST /_presence`, read internally over `--internal` `nigredo-net` with zero internet egress (ADR 0008, [setup guide](docs/runbook/nigredo-presence.md)) |
 | Deploy runner | Gate (the teleport spell) | `gate@<project>`: pulls a project and brings its stack up to date (ADR 0003) |
 | Deploy webhook | Message (the remote-communication spell) | `POST /_message/<project>` from CI starts Gate; runs as `entoma`, the Pleiades maid who carries messages (ADR 0003) |
 | Backup | Pandora (Pandora's Actor, keeper of the treasury) | Encrypted copy of the host's settings, daily to R2 and on demand to a PC; plus Azure VM Backup (ADR 0006, [rebuild guide](docs/runbook/rebuild-great-tomb.md)) |
@@ -56,19 +57,20 @@ Everything is provider-neutral: it runs on Azure today and moves to any VPS with
 ## Repository layout
 
 ```
-compose.yml                  production stack: caddy on external nazarick-net
+compose.yml                  production stack: caddy and nigredo (ADR 0001, ADR 0008)
 compose.smoke.yml            smoke overrides (loopback :18080, stub treasury-server)
-Caddyfile                    log redaction, shared headers, Message route, one block per site
+Caddyfile                    log redaction, shared headers, Message & Presence routes, site blocks
+nigredo/                     shared presence service (Python stdlib), Dockerfile, RouterOS example
 .env.example                 every setting, documented; copy to .env
 .nazarick/gate.env           this repository's own Gate contract
 host/gate.py, host/message.py  deploy runner and webhook (Python stdlib), tests in host/tests/
 infra/azure/main.bicep       the Great Tomb VM and network
 infra/ansible/great-tomb.yml host hardening, Nazarick layout, Gate and Message units
-scripts/network.sh           creates or verifies nazarick-net
+scripts/network.sh           creates or verifies nazarick-net and --internal nigredo-net
 scripts/check.sh             static checks (run before every commit)
-scripts/stack-smoke.sh       live smoke test on a throwaway network (run before deploying)
+scripts/stack-smoke.sh       live smoke test on throwaway networks (run before deploying)
 docs/adr/                    decisions
-docs/runbook/                great-tomb-migration.md: the move off the treasury-era VM
+docs/runbook/                migration, rebuild, and Nigredo setup procedures
 ```
 
 ## Development

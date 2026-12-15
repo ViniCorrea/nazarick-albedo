@@ -3,6 +3,9 @@
 Status: accepted.
 
 Since ADR 0005, Sebas is no longer part of this repository and does not join `nazarick-net`.
+Since ADR 0008, `albedo` also runs `nigredo` (connected to `caddy` over a compose-scoped
+`internal: true` network `albedo-internal`, and to authorized internal consumers over an external
+`--internal` bridge `nigredo-net` also managed by `scripts/network.sh`).
 
 ## Context
 
@@ -20,9 +23,10 @@ internal networks.
 - **Shared network**: `nazarick-net` is an external bridge network, created once per host by
   `scripts/network.sh` with a fixed subnet (default 172.30.77.0/24). Neither compose project owns
   it, so either can be brought down or redeployed without disturbing the other.
-- **Who joins**: albedo's `caddy` and `sebas`, and from each domain only its HTTP-facing service
-  under a stable alias (`treasury-server` for treasury's `server`). Databases and backup
-  services stay on their domain's `internal: true` network: no albedo container has a route to
+- **Who joins**: albedo's `caddy`, and from each domain only its HTTP-facing service
+  under a stable alias (`treasury-server` for treasury's `server`). Databases, internal presence
+  (`nigredo` on `albedo-internal` and `nigredo-net`, ADR 0008), and backup
+  services stay on `internal: true` networks: no albedo container has a route to
   `treasury-postgres`.
 - **Fixed Caddy address**: `caddy` has `172.30.77.10` on `nazarick-net` (`CADDY_IPV4`).
   Treasury trusts `X-Forwarded-For` only from that address (`TREASURY_TRUSTED_PROXIES`), and the
@@ -30,7 +34,8 @@ internal networks.
   network may be trusted as a proxy; Sebas talks to `treasury-server` directly and is treated as
   an ordinary client.
 - **Log redaction**: the global Caddy log filter that rewrites `/hooks/pluggy/<secret>` moved
-  verbatim; `scripts/stack-smoke.sh` keeps treasury's check (no secret in the logs, also on 502).
+  verbatim, and deletes `X-Deploy-Token` (ADR 0003) and `Authorization` (ADR 0008);
+  `scripts/stack-smoke.sh` verifies none of those secrets reach the logs, also on 502.
 - **Standalone domains**: nazarick-treasury keeps its Caddy behind a `standalone` compose profile
   for local and staging runs; production runs without the profile and albedo serves the edge.
 

@@ -15,8 +15,9 @@
 			wrap json
 			fields {
 				request>uri regexp ^/hooks/pluggy/[^?]+ /hooks/pluggy/REDACTED
-				# The deploy webhook token (ADR 0003): error logs carry request headers.
+				# Error logs carry request headers: strip deploy and bearer tokens (ADR 0003, ADR 0008).
 				request>headers>X-Deploy-Token delete
+				request>headers>Authorization delete
 			}
 		}
 	}
@@ -28,6 +29,25 @@
 (message) {
 	handle /_message/* {
 		reverse_proxy {$MESSAGE_UPSTREAM:host.docker.internal:9000}
+	}
+}
+
+# Nigredo, Nazarick's shared presence service (nigredo/server.py, ADR 0008): POST /_presence.
+# Only POST reaches Nigredo over albedo-internal; any other method answers 405 at the edge so
+# GET /presence is never reachable from the public internet.
+(presence) {
+	handle /_presence {
+		@post method POST
+		handle @post {
+			request_body {
+				max_size 1KB
+			}
+			rewrite * /presence
+			reverse_proxy {$NIGREDO_UPSTREAM:nigredo:8090}
+		}
+		handle {
+			respond 405
+		}
 	}
 }
 
@@ -52,6 +72,7 @@
 	header Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
 	import message
+	import presence
 
 	reverse_proxy {$TREASURY_UPSTREAM:treasury-server:8080}
 }

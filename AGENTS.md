@@ -27,10 +27,15 @@ finance, with its own database and backups; `nazarick-sebas`: the household's as
 
 ## Layout
 
-- `compose.yml`: production stack (`caddy`), external `nazarick-net`
+- `compose.yml`: production stack (`caddy`, `nigredo`), external `nazarick-net` and `--internal`
+  `nigredo-net`, compose-scoped `albedo-internal`
 - `compose.smoke.yml`: smoke overrides (loopback port, stub `treasury-server`)
-- `Caddyfile`: global log redaction, shared headers, one block per site
-- `scripts/`: `network.sh` (create/verify `nazarick-net`), `check.sh`, `stack-smoke.sh`
+- `Caddyfile`: global log redaction, shared headers, `message` and `presence` routes, one block per
+  site
+- `nigredo/`: shared household presence service (`server.py`, Python stdlib only), `Dockerfile`,
+  `mikrotik-presence.rsc.example`, and `nigredo/tests/` (ADR 0008)
+- `scripts/`: `network.sh` (create/verify `nazarick-net` and `--internal` `nigredo-net`),
+  `check.sh`, `stack-smoke.sh`
 - `host/`: `gate.py` (deploy runner) and `message.py` (deploy webhook), Python stdlib only, with
   `host/tests/` (ADR 0003); `.nazarick/gate.env` is this repository's own Gate contract
 - `host/pandora.py` (encrypted settings backup, with `scripts/pandora-*.sh` for the PC) and

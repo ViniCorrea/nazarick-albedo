@@ -1,6 +1,6 @@
 # ADR 0005: Sebas in its own repository
 
-Status: accepted. Supersedes ADR 0002.
+Status: accepted. Supersedes ADR 0002; updated by ADR 0008.
 
 ## Context
 
@@ -11,9 +11,12 @@ comes next (his behaviour, tools and household data) is private and changes on i
 
 - Sebas lives in the private repository `nazarick-sebas`, one compose project, deployed by Gate
   as `gate@sebas` like any other project.
-- Albedo's stack is `caddy` only, and builds nothing on the host.
-- Sebas does not join `nazarick-net`. How he reaches a domain service is decided with that
-  integration, under ADR 0001's rule that nothing outside a domain reaches its database.
+- Albedo's stack is `caddy` only, and builds nothing on the host. *(Updated by ADR 0008: albedo
+  also builds and runs `nigredo`, Nazarick's shared presence service, on `albedo-internal` and
+  `--internal` `nigredo-net`.)*
+- Sebas does not join `nazarick-net`. How a service in `nazarick-sebas` reaches shared
+  infrastructure is decided per integration (for presence, `--internal` `nigredo-net` under
+  ADR 0008), keeping ADR 0001's rule that nothing outside a domain reaches its database.
 
 ## Consequences
 

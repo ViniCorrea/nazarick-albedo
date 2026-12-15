@@ -1,9 +1,15 @@
-# Local smoke overrides only (scripts/stack-smoke.sh): plain HTTP on loopback, no 80/443, and a
-# stub treasury-server on a throwaway network instead of the real nazarick-net.
+# Local smoke overrides only (scripts/stack-smoke.sh): plain HTTP on loopback, no 80/443, fast
+# healthcheck polling on nigredo, and a stub treasury-server on throwaway networks instead of the
+# real nazarick-net and nigredo-net.
 services:
   caddy:
     ports: !override
       - "127.0.0.1:18080:8080"
+
+  nigredo:
+    healthcheck:
+      interval: 2s
+      start_period: 1s
 
   # Stands in for nazarick-treasury's `server` (same alias, same port) and answers every request
   # with the body "stub"; stopping it makes Caddy return 502.
