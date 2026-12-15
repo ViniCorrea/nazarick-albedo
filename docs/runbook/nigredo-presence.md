@@ -10,14 +10,15 @@ All examples below use synthetic placeholders (`example.com`, `02:00:00:00:00:01
 ## 1. Host setup (Great Tomb)
 
 1. Open SSH to the host (see `after-great-tomb.md`, "Opening and closing SSH").
-2. Pull and create/verify `nigredo-net` (`Internal=true`):
+2. Pull the updated `albedo` checkout and create/verify `nigredo-net` (`Internal=true`)
+   **before** starting Gate (Gate pulls and runs `docker compose up -d` without calling
+   `scripts/network.sh`):
    ```sh
-   sudo systemctl start gate@albedo
-   # or before the first deploy after merging ADR 0008:
-   /srv/nazarick/albedo/scripts/network.sh
+   sudo -u ainz git -C /srv/nazarick/albedo pull --ff-only
+   sudo -u ainz /srv/nazarick/albedo/scripts/network.sh
    ```
-   Running `ansible-playbook great-tomb.yml` from `infra/ansible/` also runs `scripts/network.sh`
-   idempotently.
+   Running `ansible-playbook great-tomb.yml` from `infra/ansible/` after pulling also runs
+   `scripts/network.sh` idempotently.
 3. Generate two **distinct** tokens and add them to `/srv/nazarick/albedo/.env` (mode `0600`):
    ```sh
    openssl rand -hex 32   # NIGREDO_INGEST_TOKEN (router -> POST /_presence only)

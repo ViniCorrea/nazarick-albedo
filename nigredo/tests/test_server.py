@@ -513,6 +513,21 @@ class NigredoServerTests(unittest.TestCase):
         self.assertNotIn("ValueError", combined)
         self.assertNotIn("127.0.0.1", combined)
 
+    def test_unsupported_method_with_control_chars_is_sanitized_in_logs(self) -> None:
+        log_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf), RunningServer(
+            self.state_path, self.clock, log_stream=log_buf
+        ) as srv:
+            raw_req = b"BAD\x1b[31mMETHOD /presence HTTP/1.1\r\nHost: localhost\r\n\r\n"
+            self.assertEqual(srv.raw_status(raw_req), 501)
+
+        logs = log_buf.getvalue()
+        self.assertIn("nigredo: <other> /presence -> 501", logs)
+        self.assertNotIn("\x1b", logs)
+        self.assertNotIn("BAD", logs)
+        self.assertEqual(stderr_buf.getvalue(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

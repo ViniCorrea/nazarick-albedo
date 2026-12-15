@@ -28,6 +28,9 @@ from typing import Callable, TextIO
 
 SLOTS: tuple[str, ...] = ("a", "b")
 ALLOWED_SOURCES: frozenset[str] = frozenset({"wifi"})
+ALLOWED_LOG_METHODS: frozenset[str] = frozenset(
+    {"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"}
+)
 MAX_BODY_BYTES = 256
 RATE_LIMIT_MAX = 12
 RATE_LIMIT_WINDOW = 60.0
@@ -327,10 +330,15 @@ class _PresenceHandler(BaseHTTPRequestHandler):
         if status != 204 and body:
             self.wfile.write(body)
         if status >= 400:
-            raw_cmd = getattr(self, "command", None) or "-"
+            raw_cmd = getattr(self, "command", None)
+            safe_cmd = (
+                "-"
+                if raw_cmd is None
+                else (raw_cmd if raw_cmd in ALLOWED_LOG_METHODS else "<other>")
+            )
             raw_path = getattr(self, "path", None)
             known_path = raw_path if raw_path in ("/healthz", "/presence") else "<other>"
-            self._emit_log(f"{raw_cmd} {known_path} -> {status}")
+            self._emit_log(f"{safe_cmd} {known_path} -> {status}")
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/healthz":

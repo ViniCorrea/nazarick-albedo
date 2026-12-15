@@ -20,9 +20,12 @@
 #      `wireless` package).
 #    - Bridged AP (`useBridgeFallback=true`): when Wi-Fi runs on a separate bridged access point
 #      wired into a RouterOS LAN bridge, wireless registration on the router is empty. Set
-#      `useBridgeFallback true` below to check `/interface/bridge/host` instead; when a configured
-#      MAC has aged out of the bridge table, the script sends a 1-packet LAN ping to its bound DHCP
-#      lease address so sleeping phones at home refresh ARP/L2 presence before checking again.
+#      `useBridgeFallback true` below to skip the Wi-Fi query and check `/interface/bridge/host`
+#      instead; when a configured MAC has aged out of the bridge table, the script sends a
+#      1-packet LAN ping to its bound DHCP lease address so sleeping phones at home refresh
+#      ARP/L2 presence before checking again. On wired routers without the `wifi` package where
+#      RouterOS rejects `/interface/wifi/...` at script-save time, delete the `:do { ... }` Wi-Fi
+#      block below so only the `bridge/host` branch remains.
 
 /system/script/add name="nigredo-presence" policy=read,write,test source={
     :local nigredoUrl "https://example.com/_presence"
@@ -32,9 +35,6 @@
     :local useBridgeFallback false
 
     :local isSeen do={
-        :if ([:len [/interface/wifi/registration-table/find where mac-address=$mac]] > 0) do={
-            :return true
-        }
         :if ($bridgeFallback) do={
             :if ([:len [/interface/bridge/host/find where mac-address=$mac and !local]] > 0) do={
                 :return true
@@ -49,7 +49,13 @@
                     }
                 }
             }
+            :return false
         }
+        :do {
+            :if ([:len [/interface/wifi/registration-table/find where mac-address=$mac]] > 0) do={
+                :return true
+            }
+        } on-error={}
         :return false
     }
 
